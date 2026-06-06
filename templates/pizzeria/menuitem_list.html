@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+
+{% block title %}Меню | Bella Napoli{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <h1>Наше Меню</h1>
+    <p>Найсмачніша піца в місті. Середня ціна: {{ avg_price|floatformat:2 }} грн.</p>
+</section>
+
+<form class="search-form" method="get" action="">
+    <input type="text" name="search" class="search-input" placeholder="Пошук піци..." value="{{ search_query }}">
+    <button type="submit" class="search-btn">Шукати</button>
+</form>
+
+<div class="grid">
+    {% for item in menu_items %}
+    <a href="{% url 'pizzeria:menu_detail' item.pk %}" class="card">
+        {% if item.is_available %}
+            <span class="badge">В наявності</span>
+        {% else %}
+            <span class="badge out-of-stock">Немає</span>
+        {% endif %}
+        
+        <span class="card-category">{{ item.category.name }}</span>
+        <h2 class="card-title">{{ item.name }}</h2>
+        <p style="color: var(--text-muted); font-size: 0.9rem;">
+            {% if item.order_count > 0 %}
+                Замовляли: {{ item.order_count }} раз(ів)
+            {% endif %}
+        </p>
+        
+        <div class="card-details">
+            <span class="card-weight">{{ item.weight }} г</span>
+            <span class="card-price">{{ item.price }} ₴</span>
+        </div>
+    </a>
+    {% empty %}
+    <div style="grid-column: 1 / -1; text-align: center; padding: 3rem;">
+        <h2>Нічого не знайдено 😔</h2>
+        <p>Спробуйте змінити запит.</p>
+    </div>
+    {% endfor %}
+</div>
+
+{% if is_paginated %}
+<div class="pagination">
+    {% if page_obj.has_previous %}
+        <a href="?page={{ page_obj.previous_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}" class="page-link">&laquo; Попередня</a>
+    {% endif %}
+    
+    <span class="page-link active">{{ page_obj.number }}</span>
+    
+    {% if page_obj.has_next %}
+        <a href="?page={{ page_obj.next_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}" class="page-link">Наступна &raquo;</a>
+    {% endif %}
+</div>
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ item.name }} | Bella Napoli{% endblock %}
+
+{% block content %}
+<a href="{% url 'pizzeria:menu_list' %}" class="back-link">← Назад до меню</a>
+
+<div class="detail-container">
+    <div class="detail-header">
+        <span class="card-category">{{ item.category.name }}</span>
+        <h1>{{ item.name }}</h1>
+        {% if not item.is_available %}
+            <span class="badge out-of-stock" style="position: static; display: inline-block;">Тимчасово немає в наявності</span>
+        {% endif %}
+    </div>
+
+    <div class="detail-stats">
+        <div class="stat-item">
+            <div class="stat-value">{{ item.price }} ₴</div>
+            <div class="stat-label">Ціна</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-value">{{ item.weight }} г</div>
+            <div class="stat-label">Вага</div>
+        </div>
+    </div>
+
+    {% if recent_orders %}
+    <div class="recent-orders">
+        <h3>Останні замовлення цієї позиції:</h3>
+        <ul class="order-list">
+            {% for order in recent_orders %}
+                <li>
+                    <span>{{ order.client }} ({{ order.quantity }} шт.)</span>
+                    <span style="color: var(--text-muted)">{{ order.date|date:"d.m.Y H:i" }}</span>
+                </li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,201 @@
+Практична робота №10 
+Вступ до фреймворку Django 
+Мета роботи 
+Ознайомитися з повнофункціональним (full-stack) фреймворком Django та його  філософією «batteries included»: створювати проєкт і додатки через django-admin та  manage.py, описувати моделі засобами вбудованого Django ORM, керувати схемою бази  даних через міграції, налаштовувати маршрутизацію (URLconf), реалізовувати view функції та шаблони Django Templates, користуватися QuerySet API з lookup-суфіксами та  вбудованою адмін-панеллю. 
+Теоретичні відомості 
+Django — повнофункціональний веб-фреймворк, створений у 2005 році, що дотримується  принципу «batteries included»: усе необхідне для побудови веб-застосунку входить до  складу фреймворку «з коробки». На відміну від Flask та FastAPI, де ORM, міграції,  автентифікацію та адмін-панель ви обираєте та налаштовуєте самостійно (Flask SQLAlchemy, Flask-Migrate, Flask-Login, Alembic тощо), у Django все це вбудовано: ORM,  міграції, адмін-панель, автентифікація, форми з валідацією, шаблонізатор, CSRF-захист,  сесії та кешування. 
+Ключові принципи Django: 
+• DRY (Don't Repeat Yourself) — кожна частина знань має єдине  представлення: модель описує і структуру БД, і форму, і адмін-інтерфейс. 
+• Convention over Configuration — Django пропонує стандартний  спосіб робити речі; якщо дотримуватися конвенцій, більшість налаштувань не  потрібна. 
+• Explicit is better than implicit — URLconf явно зв'язує URL із view,  моделі явно описують поля. 
+Архітектура MTV 
+Django використовує патерн MTV (Model — Template — View) — варіацію класичного  MVC: Model (структура даних та логіка БД, аналог SQLAlchemy-моделі), Template (HTML-представлення, аналог Jinja2-шаблону), View (бізнес-логіка та обробка запиту,  аналог view-функції Flask — у термінах MVC це Controller). 
+Потік запиту: клієнт → URL dispatcher (urls.py) → View (views.py) → Model (models.py)  → View формує контекст → Template (*.html) → HTTP-відповідь. У Flask маршрут і view-
+функція зв'язані декоратором в одному файлі; у Django маршрутизація (urls.py) та  обробка (views.py) розділені по різних файлах. 
+Створення проєкту 
+mkdir django_demo && cd django_demo 
+python -m venv venv 
+source venv/bin/activate # Windows: venv\Scripts\activate pip install django 
+django-admin startproject config . 
+python manage.py runserver # http://127.0.0.1:8000/ 
+Команда startproject генерує структуру: пакет config/ із файлами settings.py (головні  налаштування), urls.py (кореневий URL-конфігуратор), wsgi.py/asgi.py (точки входу  серверів) та CLI-утиліту manage.py — «швейцарський ніж» Django: 
+Команда 
+Призначення 
+Аналог 
+runserver 
+Запуск сервера розробки 
+flask run / uvicorn 
+startapp 
+Створити новий додаток 
+— (вручну) 
+makemigrations 
+Створити міграцію 
+flask db migrate / alembic revision 
+migrate 
+Застосувати міграції 
+flask db upgrade / alembic upgrade 
+createsuperuser
+Створити адміністратора 
+— (вручну) 
+shell 
+Інтерактивна Python-консоль 
+flask shell 
+Додатки (Apps) 
+Django-проєкт складається з додатків — самостійних модулів, кожен із яких відповідає за  певну функціональність (аналог Blueprints у Flask та APIRouter у FastAPI). Команда python  manage.py startapp products створює каталог зі стандартною структурою: models.py (моделі), views.py (view-функції), admin.py (реєстрація моделей в адмін-панелі), apps.py,  tests.py, migrations/. Файл urls.py створюється вручну. Створений додаток потрібно  зареєструвати у config/settings.py, додавши його ім'я до списку INSTALLED_APPS (де  вже є 6 вбудованих додатків, включно з django.contrib.admin та django.contrib.auth). 
+Моделі (Django ORM) 
+Django має власний ORM, що не залежить від SQLAlchemy: 
+# products/models.py 
+from django.db import models 
+class Category(models.Model): 
+ name = models.CharField(max_length=100, unique=True,  
+verbose_name='Назва') 
+ description = models.TextField(blank=True, default='',  
+verbose_name='Опис') 
+ class Meta: 
+ verbose_name = 'Категорія' 
+ verbose_name_plural = 'Категорії' 
+ ordering = ['name'] 
+ def __str__(self): 
+ return self.name
+class Product(models.Model): 
+ name = models.CharField(max_length=200, verbose_name='Назва') 
+ price = models.DecimalField(max_digits=10, decimal_places=2,  verbose_name='Ціна') 
+ in_stock = models.BooleanField(default=True, verbose_name='В наявності')  category = models.ForeignKey( 
+ Category, 
+ on_delete=models.CASCADE, 
+ related_name='products', 
+ verbose_name='Категорія', 
+ ) 
+ created_at = models.DateTimeField(auto_now_add=True,  
+verbose_name='Створено') 
+ class Meta: 
+ verbose_name = 'Товар' 
+ verbose_name_plural = 'Товари' 
+ ordering = ['-created_at'] 
+ def __str__(self): 
+ return self.name 
+Ключові відмінності від SQLAlchemy: поле id створюється автоматично; ForeignKey одразу включає зв'язок (не потрібні окремі ForeignKey + relationship); зворотний зв'язок  задається через related_name; каскадне видалення — через обов'язковий параметр  on_delete; назва таблиці генерується автоматично (app_model); поля за замовчуванням  обов'язкові (blank=True — для необов'язкових); метадані (сортування, назви для адмінки)  — у class Meta. Django ORM має спеціалізовані типи полів із вбудованою валідацією:  EmailField, URLField, SlugField, ImageField, а також ManyToManyField для зв'язків  «багато-до-багатьох». 
+Міграції
+Міграції — вбудований механізм, не потрібні ні Flask-Migrate, ні Alembic. Ініціалізація не  потрібна; міграції генеруються для кожного додатку окремо: 
+python manage.py makemigrations # створити міграцію на основі змін у  моделях 
+python manage.py migrate # застосувати міграції 
+python manage.py showmigrations # статус міграцій 
+При першому migrate Django створює таблиці для всіх вбудованих додатків (auth, sessions,  admin тощо). 
+Маршрутизація (URLconf) 
+Маршрути описуються у файлах urls.py через функцію path(). Кореневий URLconf  підключає маршрути додатків через include(): 
+# config/urls.py 
+from django.contrib import admin 
+from django.urls import path, include 
+urlpatterns = [ 
+ path('admin/', admin.site.urls), 
+ path('', include('products.urls')), 
+] 
+# products/urls.py (створити вручну) 
+from django.urls import path 
+from . import views 
+app_name = 'products' 
+urlpatterns = [ 
+ path('', views.product_list, name='product_list'), 
+ path('product/<int:pk>/', views.product_detail, name='product_detail'), ]
+Параметри маршруту записуються як <int:pk> (у Flask — <int:id>). Кожен маршрут має  ім'я (name=), за яким генеруються URL у шаблонах: {% url 'products:product_detail'  pk=product.pk %}. 
+View-функції та QuerySet API 
+# products/views.py 
+from django.shortcuts import render, get_object_or_404 
+from .models import Product 
+def product_list(request): 
+ products = Product.objects.all() 
+ return render(request, 'products/product_list.html', { 
+ 'products': products, 
+ }) 
+def product_detail(request, pk): 
+ product = get_object_or_404(Product, pk=pk) 
+ return render(request, 'products/product_detail.html', {  'product': product, 
+ }) 
+Відмінності від Flask: view завжди отримує request першим аргументом; запити до БД — через менеджер Model.objects; render() замість render_template();  get_object_or_404() — вбудована утиліта. 
+Django ORM використовує QuerySet — ланцюжок методів — та lookup-суфікси через  подвійне підкреслення замість методів об'єкта: 
+Product.objects.all() # усі записи Product.objects.filter(category_id=1) # WHERE category_id = 1 Product.objects.filter(price__gte=1000) # price >= 1000 Product.objects.filter(name__icontains='lenovo') # ILIKE '%lenovo%' Product.objects.exclude(in_stock=False) # виключення Product.objects.get(pk=1) # точно один або виняток
+Product.objects.order_by('-price')[:10] # сортування + LIMIT 
+from django.db.models import Avg, Count 
+Product.objects.aggregate(avg_price=Avg('price')) 
+Category.objects.annotate(product_count=Count('products')) 
+category = Category.objects.get(pk=1) 
+category.products.all() # зворотний зв'язок  (related_name) 
+Основні lookup-суфікси: __gt, __gte, __lt, __lte (порівняння), __in (входження у  список), __contains / __icontains (LIKE / ILIKE), __startswith, __isnull, __range. 
+Шаблони Django Templates 
+Шаблонізатор Django дуже схожий на Jinja2: {{ змінна }}, {% if %}, {% for %}, {%  extends %}, {% block %}, фільтри {{ name|upper }}. Відмінності: тег {% empty %} усередині циклу (замість {% else %}); виклик методів без дужок ({{ items.count }});  генерація URL — {% url 'app:view' pk=1 %}; статичні файли — {% static  'css/style.css' %} після {% load static %}. Найважливіша різниця: Django Templates  не дозволяють довільні Python-вирази — ні арифметики, ні викликів функцій з  аргументами. Це навмисне обмеження: шаблони мають містити лише логіку відображення,  а вся бізнес-логіка — у view. 
+{% extends "base.html" %} 
+{% block content %} 
+<h1>Каталог товарів</h1> 
+{% for product in products %} 
+ <h2><a href="{% url 'products:product_detail' pk=product.pk %}">  {{ product.name }}</a></h2> 
+ <p>{{ product.price }} грн</p> 
+ {% if product.in_stock %}<span>В наявності</span> 
+ {% else %}<span>Немає</span>{% endif %} 
+{% empty %}
+ <p>Товарів не знайдено.</p> 
+{% endfor %} 
+{% endblock %} 
+Шаблони розміщують або в каталозі templates/<ім'я_додатку>/ усередині кожного  додатку, або у спільному каталозі templates/ проєкту (тоді у settings.py до  TEMPLATES[0]['DIRS'] додають BASE_DIR / 'templates'). 
+Адмін-панель 
+Адмін-панель — найпотужніша «фішка» Django, якої немає ні у Flask, ні у FastAPI без  сторонніх бібліотек. Кілька рядків коду — і ви отримуєте повноцінний інтерфейс для  управління даними: 
+# products/admin.py 
+from django.contrib import admin 
+from .models import Category, Product 
+@admin.register(Category) 
+class CategoryAdmin(admin.ModelAdmin): 
+ list_display = ['name', 'description'] 
+ search_fields = ['name'] 
+@admin.register(Product) 
+class ProductAdmin(admin.ModelAdmin): 
+ list_display = ['name', 'category', 'price', 'in_stock', 'created_at']  list_filter = ['category', 'in_stock'] 
+ search_fields = ['name'] 
+ list_editable = ['price', 'in_stock'] 
+ readonly_fields = ['created_at'] 
+ list_per_page = 25 
+Після python manage.py createsuperuser відкрийте http://127.0.0.1:8000/admin/ — ви побачите готовий інтерфейс зі списком записів, пагінацією, фільтрацією (list_filter),  пошуком (search_fields), створенням/редагуванням/видаленням записів, редагуванням  полів прямо у списку (list_editable), історією змін та управлінням користувачами.
+Class-Based Views (CBV) 
+Окрім функцій, Django пропонує Class-Based Views — view на основі класів з  успадкуванням, що усувають типовий повторюваний CRUD-код: 
+from django.views.generic import ListView, DetailView 
+from .models import Product 
+class ProductListView(ListView): 
+ model = Product 
+ template_name = 'products/product_list.html' 
+ context_object_name = 'products' 
+ paginate_by = 12 
+class ProductDetailView(DetailView): 
+ model = Product 
+ template_name = 'products/product_detail.html' 
+ context_object_name = 'product' 
+# urls.py: path('', views.ProductListView.as_view(), name='product_list') 
+Вбудовані generic views: ListView (список із пагінацією), DetailView (об'єкт за pk + 404),  CreateView, UpdateView, DeleteView, TemplateView, RedirectView. Десятки рядків  CRUD-коду замінюються кількома рядками конфігурації класу. 
+Завдання 
+Створіть Django-застосунок для вашої предметної області (відповідно до варіанту з  практичної роботи №5). Це той самий застосунок, який ви вже реалізовували на Flask та  FastAPI — тепер ви побудуєте його втретє і зможете порівняти три підходи. Застосунок  повинен: 
+1 Бути створеним у новому віртуальному середовищі: pip install  django, проєкт — через django-admin startproject config ., додаток — через  python manage.py startapp <назва> із реєстрацією у INSTALLED_APPS.
+2 Мати щонайменше 3 моделі Django ORM, з'єднані зв'язками  ForeignKey (з параметрами on_delete та related_name). Кожна модель повинна  мати verbose_name для полів, class Meta (з verbose_name, verbose_name_plural,  ordering) та метод __str__. Використати щонайменше 5 різних типів полів  (наприклад, CharField, TextField, DecimalField, BooleanField,  DateField/DateTimeField, EmailField, PositiveIntegerField). 
+3 Мати створені та застосовані міграції (makemigrations + migrate). У  звіт включити вивід команди showmigrations. 
+4 Мати всі моделі зареєстровані в адмін-панелі через @admin.register з налаштуваннями list_display, list_filter, search_fields (для головної  моделі — додатково list_editable або readonly_fields). 
+5 Мати створеного суперкористувача (createsuperuser); базу  наповнити тестовими даними через адмін-панель — щонайменше 5 записів у  кожній моделі. 
+6 Мати файл urls.py додатку з app_name та іменованими маршрутами,  підключений до кореневого URLconf через include(). 
+7 Реалізувати view-функції: список об'єктів головної моделі та детальну  сторінку (через get_object_or_404, маршрут із параметром <int:pk>). 
+8 Використовувати QuerySet API: у views або через manage.py shell продемонструвати щонайменше 4 різні запити — фільтрацію з lookup-суфіксами  (__gte, __icontains тощо), сортування order_by, агрегацію (aggregate або  annotate) та звернення за зворотним зв'язком (related_name). Запити та результати  навести у звіті. 
+9 Мати базовий шаблон base.html з блоками та навігацією; шаблони  сторінок повинні успадковувати його через {% extends %} і використовувати {%  for %} з {% empty %}, {% if %} та генерацію посилань через {% url %} (жодних  «зашитих» URL). 
+10 Реалізувати пошук на сторінці списку через GET-параметр  (наприклад, ?search=...) з фільтрацією __icontains. 
+11 Додаткове завдання: переписати view-функції на Class-Based Views  (ListView із paginate_by та DetailView). 
+12 Додаткове завдання: підключити статичний CSS-файл через {% load  static %} і {% static %}.
+У звіті наведіть: структуру проєкту, код моделей, admin.py, urls.py, views та шаблонів,  скріншоти адмін-панелі (список записів, фільтри, форма редагування) та сторінок  застосунку, а також приклади QuerySet-запитів із результатами. 
+Контрольні питання 
+1 Чим відрізняється проєкт від додатку (app) у Django? Навіщо додаток  реєструвати в INSTALLED_APPS? 
+2 Які команди manage.py ви використали у роботі? Назвіть аналоги  makemigrations та migrate у Flask та FastAPI. 
+3 Чому в моделі Django не потрібно оголошувати поле id? Як Django  визначає назву таблиці в БД? 
+4 Яке призначення параметрів on_delete та related_name у  
+ForeignKey? Що станеться з товарами при видаленні категорії, якщо вказано  on_delete=models.CASCADE? 
+5 Навіщо моделі потрібні verbose_name, class Meta та метод __str__?  Де ви бачили їхній ефект у роботі? 
+6 Що таке міграція? Чим робочий процес «змінити модель →  
+makemigrations → migrate» кращий за ручне виконання ALTER TABLE? 
+7 Як працюють lookup-суфікси QuerySet? Запишіть у Django ORM  запити: «ціна від 100 до 500», «назва містить "abc" без урахування регістру», «дата  не заповнена». 
+8 Чим Model.objects.get() відрізняється від  
+Model.objects.filter().first() та від get_object_or_404()? Коли який варіант  доречний? 
+9 Навіщо маршрутам дають імена (name=) та навіщо потрібен  
+app_name? Чому посилання у шаблонах слід генерувати через {% url %}, а не  писати вручну? 
+10 Які налаштування ModelAdmin (list_display, list_filter,  
+search_fields, list_editable) ви застосували та що кожне з них змінює в  інтерфейсі адмін-панелі?
